@@ -1,0 +1,3 @@
+# The finished site is already in dist/, so Netlify only has to publish it.
+[build]
+  publish = "dist"

@@ -1,0 +1,143 @@
+<!DOCTYPE html>
+<html lang="en-GB">
+<head>
+<meta charset="utf-8">
+<title>The Panda House: for grown-ups</title>
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex,nofollow">
+<link rel="icon" href="icons/icon-192.png">
+<link rel="stylesheet" href="style.css">
+<style>
+body{overflow:auto;touch-action:auto;-webkit-user-select:text;user-select:text;background:#fff}
+html,body{height:auto}
+main{max-width:760px;margin:0 auto;padding:20px 16px 60px}
+h1{font-size:32px;line-height:1.1;margin:8px 0 12px}h2{font-size:23px;margin:34px 0 6px}p{margin:6px 0 12px;max-width:62ch}
+a{color:var(--blue)}.back{display:inline-flex;align-items:center;gap:10px;min-height:64px}
+.row{display:grid;grid-template-columns:minmax(0,1fr) auto auto;gap:10px;align-items:center;padding:8px 0;border-bottom:1px solid #cfd8ee}
+.row .hanzi{font-size:34px;margin-right:10px}.row b{margin-right:10px}
+.btn{min-height:48px;padding:6px 16px;background:var(--blue);color:#fff;border-radius:10px;font-weight:700}
+.btn.plain{background:#e6ecf8;color:var(--deep)}.btn[aria-pressed=true]{background:var(--red);color:#fff}
+.many{display:flex;flex-wrap:wrap;gap:10px;margin:10px 0}
+pre{white-space:pre-wrap;font:inherit;background:#eef3fb;padding:14px 16px;border-radius:10px}
+input,textarea{font:inherit;color:inherit;padding:8px 12px;border:2px solid var(--blue);border-radius:10px;background:#fff;-webkit-user-select:text;user-select:text}label{display:grid;gap:4px}textarea{width:100%;display:block;font-size:16px;overflow-wrap:anywhere}
+output{overflow-wrap:anywhere;display:block;min-height:1.5em;font-weight:700}
+@media(max-width:460px){.row{grid-template-columns:minmax(0,1fr) auto}.row .bad{grid-column:1/3}}
+</style>
+</head>
+<body>
+<main>
+<a href="index.html" class="back"><svg viewBox="0 0 60 60" width="64" aria-hidden="true"><path d="M6 30 L30 8 L54 30 V54 H6Z" fill="#fff" stroke="#1b2f6b" stroke-width="4" stroke-linejoin="round"/><path d="M23 54V38q7 -8 14 0v16z" fill="#d92b3a"/></svg>Back to the game</a>
+<h1>For grown-ups</h1>
+<h2>Check the voice</h2>
+<p>Listen to every clip before the children play. The voice is computer-made. If a word sounds wrong, tap "Sounds wrong", then copy the list and send it to Claude. 你好 is written nǐ hǎo but said "ní hǎo", so the first part should rise. 不 falls (bù) on its own and rises (bú) before 要.</p>
+<div id="clips"></div>
+<h2>English clips</h2><div class="many" id="english"></div>
+<div class="many"><button class="btn" id="copy">Copy the list of wrong clips</button></div><output id="copied"></output>
+<h2>Microphone</h2>
+<p>The game uses the microphone only after a child presses the red button, and stops when they finish. The recording is played back once and forgotten. It is never saved or sent anywhere.</p>
+<div class="many"><button class="btn" id="test">Test the microphone</button><button class="btn plain" id="mic" aria-pressed="false">Turn the microphone off</button></div><output id="result"></output>
+<h2>Play without internet</h2>
+<p>On an iPhone, open the game in Safari, tap Share, then Add to Home Screen. Open it once from the new icon while you're online, and wait for "Ready to play without internet" on the front page. Progress stays on each device.</p>
+<h2>Practise talking with Claude</h2>
+<p>Do this together, using your own account, because Claude is for over-18s. Start a voice chat and paste or read this out:</p>
+<pre id="prompt">I'm sitting with two young children who are learning their first Mandarin words. Pretend to be a friendly panda who only understands Mandarin. Use only these words: <span id="list"></span>. Say one very short thing at a time, slowly, then wait. Praise any try. If they get stuck, say the word again and give me the English. Stop after five minutes.</pre>
+<div class="many"><button class="btn plain" id="copyprompt">Copy this</button></div>
+<h2>Names on the doors</h2>
+<p>Names stay on this device. They are never sent anywhere.</p>
+<div class="many"><label>Small door <input id="name-small" maxlength="12" autocomplete="off"></label><label>Big door <input id="name-big" maxlength="12" autocomplete="off"></label></div>
+<h2>Back up progress, or move it to another device</h2>
+<p>Stars, stickers and learned words live only in this browser. Copy this code somewhere safe, such as your notes. To bring everything back, or move it to another device or web address, paste the code there.</p>
+<div class="many"><button class="btn" id="backup">Copy the backup code</button></div><output id="backedup"></output>
+<p><label for="code">Paste a backup code here</label><textarea id="code" rows="3" autocomplete="off" spellcheck="false"></textarea></p>
+<div class="many"><button class="btn plain" id="restore">Bring this progress back</button></div><output id="restored"></output>
+<h2>Start again</h2>
+<p>This clears one child's progress on this device.</p>
+<div class="many"><button class="btn plain" data-reset="small">Clear the small door</button><button class="btn plain" data-reset="big">Clear the big door</button></div><output id="cleared"></output>
+<p>Fonts: Andika by SIL and LXGW WenKai, both under the SIL Open Font Licence.</p>
+</main>
+<script type="module">
+import { WORDS, HELPERS, PHRASES, RIDDLES, word } from './js/words.js';
+import * as sound from './js/audio.js';
+import { listen, micOff, setMicOff, micReady } from './js/record.js';
+import { readState, purse } from './js/session.js';
+const $ = (s) => document.querySelector(s);
+const piece = (id) => word(id) ?? HELPERS[id];
+const rows = [...WORDS, ...Object.values(HELPERS), ...PHRASES.map((p) => ({ id: p.id, hanzi: p.tiles.map((t) => piece(t).hanzi).join(''), pinyin: p.tiles.map((t) => piece(t).pinyin).join(' '), en: p.en })), { id: 'zhenbang', hanzi: '真棒', pinyin: 'zhēn bàng', en: 'well done (praise)' }];
+$('#clips').innerHTML = rows.map((w) => `<div class="row"><div><span class="hanzi" lang="zh-Hans">${w.hanzi}</span><b lang="zh-Latn">${w.alone ?? w.pinyin}</b>${w.en}</div><div class="many" style="margin:0"><button class="btn" data-play="${w.id}" aria-label="Play ${w.en}">Play</button><button class="btn plain" data-slow="${w.id}" aria-label="Play ${w.en} slowly">Slow</button></div><button class="btn plain bad" data-bad="${w.id}" aria-pressed="false">Sounds wrong</button></div>`).join('');
+$('#list').textContent = [...WORDS, ...Object.values(HELPERS)].map((w) => w.hanzi).join(', ');
+const ENGLISH = [['welcome', 'Welcome'], ['meet', 'Tap it, and listen'], ['find', 'Which one is this?'], ['say', 'Press the big button, and say it'], ['saynomic', 'Say it out loud, then press'], ['order', 'Put the words in order'], ['pop', 'Pop the right bubble'], ['peek', 'Somebody\'s hiding'], ['catch', 'Catch them all'], ['hooray', 'Hooray'], ['wow', 'Wow'], ['youdidit', 'You did it'], ['night', 'Goodnight'],
+  ...WORDS.map((w) => [w.id, w.en]), ...PHRASES.map((p) => [p.id, p.en]), ['riddletime', 'Riddle time'], ['whatami', 'What am I?'], ['sticker', 'Pick a sticker'], ['chartfull', 'Your chart is full'], ...RIDDLES.map((r) => [`r_${r.id}`, r.text])];
+$('#english').innerHTML = ENGLISH.map(([id, text]) => `<button class="btn plain" data-en="${id}">${text}</button>`).join('');
+document.addEventListener('click', async (e) => {
+  const b = e.target.closest('button');
+  if (!b) return;
+  sound.unlock();
+  if (b.dataset.play) sound.zh(b.dataset.play);
+  if (b.dataset.en) sound.en(b.dataset.en);
+  if (b.dataset.slow) sound.zh(b.dataset.slow, true);
+  if (b.dataset.bad) b.setAttribute('aria-pressed', b.getAttribute('aria-pressed') !== 'true');
+  if (b.dataset.reset && !b.dataset.sure) {
+    b.dataset.sure = '1';
+    const label = b.textContent;
+    b.textContent = 'Tap again to clear it';
+    setTimeout(() => { delete b.dataset.sure; b.textContent = label; }, 4000);
+  } else if (b.dataset.reset) { try { localStorage.removeItem(`mh1-${b.dataset.reset}`); $('#cleared').textContent = `The ${b.dataset.reset} door starts from the beginning again.`; } catch { $('#cleared').textContent = 'This browser is not keeping any progress.'; } }
+});
+const copy = async (text, el, done) => { try { await navigator.clipboard.writeText(text); el.textContent = done; } catch { el.textContent = text; } };
+$('#copy').onclick = () => {
+  const bad = [...document.querySelectorAll('[data-bad][aria-pressed=true]')].map((b) => { const w = rows.find((r) => r.id === b.dataset.bad); return `${w.hanzi} (${w.pinyin})`; });
+  copy(bad.length ? `These clips sound wrong: ${bad.join(', ')}` : 'All the clips sound right.', $('#copied'), bad.length ? `Copied ${bad.length}.` : 'Nothing marked. Copied "All the clips sound right."');
+};
+$('#copyprompt').onclick = (e) => copy($('#prompt').textContent, e.target, 'Copied');
+const kept = { get: (k) => { try { return localStorage.getItem(k); } catch { return null; } }, set: (k, v) => { try { localStorage.setItem(k, v); return true; } catch { return false; } } };
+for (const d of ['small', 'big']) {
+  const box = $(`#name-${d}`);
+  box.value = kept.get(`mh1-name-${d}`) ?? '';
+  box.addEventListener('input', () => kept.set(`mh1-name-${d}`, box.value));
+}
+// The code is the saved progress as text, with a mark at the front so a wrong paste is noticed.
+const MARK = 'PANDA1.';
+const describe = (s) => `${purse(s)} stars and ${Object.keys(s.album).length} different stickers`;
+$('#backup').onclick = () => {
+  const all = { small: readState(kept.get('mh1-small')), big: readState(kept.get('mh1-big')), names: [kept.get('mh1-name-small') ?? '', kept.get('mh1-name-big') ?? ''] };
+  copy(MARK + btoa(String.fromCharCode(...new TextEncoder().encode(JSON.stringify(all)))), $('#backedup'), `Copied. Small door: ${describe(all.small)}. Big door: ${describe(all.big)}.`);
+};
+$('#restore').onclick = (e) => {
+  const out = $('#restored');
+  let all = null;
+  try {
+    const text = $('#code').value.replace(/\s+/g, '');
+    if (text.startsWith(MARK)) all = JSON.parse(new TextDecoder().decode(Uint8Array.from(atob(text.slice(MARK.length)), (c) => c.charCodeAt(0))));
+  } catch { /* not a whole code */ }
+  if (all?.small?.v !== 1 || all?.big?.v !== 1) { out.textContent = 'That is not a whole backup code. Copy it again, from PANDA1 to the end.'; return; }
+  const [small, big] = [readState(JSON.stringify(all.small)), readState(JSON.stringify(all.big))];
+  const b = e.currentTarget;
+  if (!b.dataset.sure) {
+    b.dataset.sure = '1';
+    out.textContent = `This replaces what is on this device. Small door: ${describe(small)}. Big door: ${describe(big)}. Tap again to go ahead.`;
+    setTimeout(() => { delete b.dataset.sure; }, 8000);
+    return;
+  }
+  delete b.dataset.sure;
+  const ok = kept.set('mh1-small', JSON.stringify(small)) && kept.set('mh1-big', JSON.stringify(big));
+  ['small', 'big'].forEach((d, i) => { if (typeof all.names?.[i] === 'string') { const n = all.names[i].slice(0, 12); kept.set(`mh1-name-${d}`, n); $(`#name-${d}`).value = n; } });
+  out.textContent = ok ? 'Done. The progress is back.' : 'This browser is not keeping any progress.';
+};
+const showMic = () => { $('#mic').setAttribute('aria-pressed', micOff()); $('#mic').textContent = micOff() ? 'Microphone is off. Turn it on' : 'Turn the microphone off'; };
+$('#mic').onclick = () => { setMicOff(!micOff()); showMic(); };
+showMic();
+$('#test').onclick = async () => {
+  sound.unlock();
+  const out = $('#result');
+  if (micOff()) { out.textContent = 'The microphone is turned off here. Turn it on first.'; return; }
+  if (!micReady()) { out.textContent = 'This view has no microphone, so the children tap after speaking. Use the web app in Safari or Chrome.'; return; }
+  $('#test').disabled = true;
+  const r = await listen({ onLive: () => { out.textContent = 'Listening. Say something.'; } });
+  $('#test').disabled = false;
+  if (!r.ok) out.textContent = 'The microphone was refused. Allow it for this site in the browser settings, then reload.';
+  else if (!r.heard) out.textContent = 'I did not hear anything. Try again, a little louder.';
+  else { out.textContent = 'Playing it back.'; const ok = r.buffer && await sound.playBuffer(r.buffer); out.textContent = ok ? 'Recording and playback both work.' : 'I heard you, but could not play it back.'; }
+};
+</script>
+</body>
+</html>
