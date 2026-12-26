@@ -2,7 +2,9 @@
 
 A browser game that teaches children spoken Mandarin. A family of pandas teaches 110 words and 27 short sentences across twelve rooms. No accounts, no tracking, and it plays offline after the first visit.
 
-Live site: https://the-panda-house.netlify.app
+Live site: https://ongtguanmy-ai.github.io/the-panda-house/
+
+GitHub Pages publishes the top level of the `main` branch, so a push goes live by itself within a few minutes.
 
 ## Two doors
 
@@ -17,7 +19,7 @@ Edit the files at the top level, never the ones in `dist/`. Then run:
 
     python3 tools/build.py
 
-That rebuilds the sound files, the offline list and `dist/`, which is what goes on the web. Commit `dist/` along with your change.
+That rebuilds the sound files, the offline list and `dist/`. Commit everything it changes, or devices that already have the game will keep the old version. `dist/` is a copy holding only the game, for hosts such as Netlify.
 
 To try it on your own computer:
 
